@@ -59,6 +59,7 @@ tcp        0      0 :::80                   :::*                    LISTEN
 ```
 
 Docker Engine (20.10 and later) sets `net.ipv4.ip_unprivileged_port_start=0` in each container's network
-namespace, so any user may bind any port. Kubernetes does not set it by default. The same image binding port 80
-in a pod is tested in Stage B (`evidence/port80-kind.txt`). The service listens on 8080 because that is the .NET
-container default and works on every runtime.
+namespace, so any user may bind any port. Kubernetes itself doesn't set it; the node's container runtime may. On
+this kind cluster containerd 2.3.4 does the same by default, so port 80 worked in a pod too
+(`evidence/port80-kind.txt`). A runtime without that default refuses the bind. The service listens on 8080
+because that is the .NET container default and works whatever the runtime does.

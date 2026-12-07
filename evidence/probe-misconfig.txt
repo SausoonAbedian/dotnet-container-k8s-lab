@@ -1,0 +1,24 @@
+﻿--- after about 30 s: kubectl get pods -l 'app in (vehicle-liveness-wrong,vehicle-readiness-right)'
+NAME                                      READY   STATUS    RESTARTS      AGE
+vehicle-liveness-wrong-7b6944f7c-zb752    1/1     Running   2 (10s ago)   30s
+vehicle-readiness-right-c87d4cc46-jnhv7   0/1     Running   0             30s
+--- after about 60 s: kubectl get pods -l 'app in (vehicle-liveness-wrong,vehicle-readiness-right)'
+NAME                                      READY   STATUS             RESTARTS      AGE
+vehicle-liveness-wrong-7b6944f7c-zb752    0/1     CrashLoopBackOff   3 (20s ago)   60s
+vehicle-readiness-right-c87d4cc46-jnhv7   0/1     Running            0             60s
+--- after about 120 s: kubectl get pods -l 'app in (vehicle-liveness-wrong,vehicle-readiness-right)'
+NAME                                      READY   STATUS             RESTARTS      AGE
+vehicle-liveness-wrong-7b6944f7c-zb752    0/1     CrashLoopBackOff   4 (50s ago)   2m
+vehicle-readiness-right-c87d4cc46-jnhv7   0/1     Running            0             2m
+--- kubectl get events (liveness-wrong pod), last lines
+55s         Normal    Created     pod/vehicle-liveness-wrong-7b6944f7c-zb752   Container created
+55s         Normal    Started     pod/vehicle-liveness-wrong-7b6944f7c-zb752   Container started
+50s         Warning   Unhealthy   pod/vehicle-liveness-wrong-7b6944f7c-zb752   Liveness probe failed: HTTP probe failed with statuscode: 503
+50s         Normal    Killing     pod/vehicle-liveness-wrong-7b6944f7c-zb752   Container vehicle failed liveness probe, will be restarted
+49s         Warning   Unhealthy   pod/vehicle-liveness-wrong-7b6944f7c-zb752   Readiness probe failed: Get "http://10.244.0.19:8080/ready": dial tcp 10.244.0.19:8080: connect: connection refused
+48s         Warning   BackOff     pod/vehicle-liveness-wrong-7b6944f7c-zb752   Back-off restarting failed container vehicle in pod vehicle-liveness-wrong-7b6944f7c-zb752_default(8e8de4ce-9647-47d1-9a30-0eb3e70e94af)
+--- kubectl get events (readiness-right pod), last lines
+2m          Normal    Created     pod/vehicle-readiness-right-c87d4cc46-jnhv7   Container created
+2m          Normal    Started     pod/vehicle-readiness-right-c87d4cc46-jnhv7   Container started
+2m          Warning   Unhealthy   pod/vehicle-readiness-right-c87d4cc46-jnhv7   Readiness probe failed: Get "http://10.244.0.20:8080/health/deep": dial tcp 10.244.0.20:8080: connect: connection refused
+8s          Warning   Unhealthy   pod/vehicle-readiness-right-c87d4cc46-jnhv7   Readiness probe failed: HTTP probe failed with statuscode: 503

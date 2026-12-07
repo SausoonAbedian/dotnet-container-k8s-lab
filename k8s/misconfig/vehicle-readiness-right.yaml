@@ -1,0 +1,32 @@
+# The right way to react to a dependency outage: liveness checks only the process (/health); readiness may check
+# the dependency, so the pod is taken out of the Service while it is down, but it is not restarted.
+# Not part of up.ps1; applied by hand for docs/probe-misconfig.md. Not selected by the vehicle Service.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vehicle-readiness-right
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: vehicle-readiness-right }
+  template:
+    metadata:
+      labels: { app: vehicle-readiness-right }
+    spec:
+      securityContext: { runAsNonRoot: true }
+      containers:
+        - name: vehicle
+          image: vehicle-lab:1.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: WARMUP_SECONDS, value: "0" }
+            # Nothing answers at this name, so the dependency is always "down".
+            - { name: DEPENDENCY_URL, value: "http://dependency-that-is-down.default.svc.cluster.local/" }
+          livenessProbe:
+            httpGet: { path: /health, port: 8080 }
+            periodSeconds: 5
+            failureThreshold: 2
+          readinessProbe:
+            httpGet: { path: /health/deep, port: 8080 }
+            periodSeconds: 5
+            failureThreshold: 1

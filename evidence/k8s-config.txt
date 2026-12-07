@@ -1,0 +1,32 @@
+﻿> kubectl describe pod vehicle-5498bff4d5-8qqsf   (probe, limit and lifecycle lines)
+    Image:          vehicle-lab:1.0
+    Ready:          True
+    Limits:
+      cpu:     500m
+      memory:  256Mi
+    Requests:
+      cpu:      100m
+      memory:   64Mi
+    Liveness:   http-get http://:8080/health delay=5s timeout=1s period=10s #success=1 #failure=3
+    Readiness:  http-get http://:8080/ready delay=0s timeout=1s period=2s #success=1 #failure=1
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+  Warning  Unhealthy  81s (x2 over 81s)  kubelet            spec.containers{vehicle}: Readiness probe failed: Get "http://10.244.0.6:8080/ready": dial tcp 10.244.0.6:8080: connect: connection refused
+  Warning  Unhealthy  77s (x2 over 79s)  kubelet            spec.containers{vehicle}: Readiness probe failed: HTTP probe failed with statuscode: 503
+
+> kubectl get deploy vehicle -o jsonpath  (strategy, preStop, securityContext)
+strategy:        {"rollingUpdate":{"maxSurge":1,"maxUnavailable":0},"type":"RollingUpdate"}
+preStop:         {"preStop":{"sleep":{"seconds":5}}}
+securityContext: {"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":true}
+pod securityContext: {"runAsNonRoot":true,"seccompProfile":{"type":"RuntimeDefault"}}
+terminationGracePeriodSeconds: 30
+
+> kubectl delete pod vehicle-5498bff4d5-8qqsf   while following its log with timestamps
+delete issued at 07:03:08.161 UTC (kubectl returned when the pod was gone)
+2026-12-07T07:03:13.228790389Z       Application is shutting down...
+2026-12-07T07:03:13.229066817Z       SIGTERM received: not ready any more, draining in-flight requests
+2026-12-07T07:03:13.234485611Z       Stopped
+
+> kubectl get pods -l app=vehicle   (replacement created by the Deployment)
+NAME                       READY   STATUS    RESTARTS   AGE
+vehicle-5498bff4d5-5dcdw   1/1     Running   0          15s
+vehicle-5498bff4d5-f2qs8   1/1     Running   0          100s

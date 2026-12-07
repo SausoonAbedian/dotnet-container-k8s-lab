@@ -1,0 +1,13 @@
+# kind cluster for this lab: one node (kind lets the control-plane node run workloads).
+# NodePort 30080 is published on the host as 127.0.0.1:8088, so traffic reaches the Service through kube-proxy
+# and is spread over the pods. (kubectl port-forward would pin one pod; see README.)
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: vehicle-lab
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 8088
+        listenAddress: "127.0.0.1"
+        protocol: TCP

@@ -1,0 +1,32 @@
+# WRONG on purpose: the liveness probe checks a dependency. When the dependency is down, the kubelet restarts
+# the pod, the restart cannot fix the dependency, and the pod restart-loops (every replica, the whole fleet).
+# Not part of up.ps1; applied by hand for docs/probe-misconfig.md. Not selected by the vehicle Service.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vehicle-liveness-wrong
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: vehicle-liveness-wrong }
+  template:
+    metadata:
+      labels: { app: vehicle-liveness-wrong }
+    spec:
+      securityContext: { runAsNonRoot: true }
+      containers:
+        - name: vehicle
+          image: vehicle-lab:1.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: WARMUP_SECONDS, value: "0" }
+            # Nothing answers at this name, so the dependency is always "down".
+            - { name: DEPENDENCY_URL, value: "http://dependency-that-is-down.default.svc.cluster.local/" }
+          livenessProbe:
+            httpGet: { path: /health/deep, port: 8080 }
+            periodSeconds: 5
+            failureThreshold: 2
+          readinessProbe:
+            httpGet: { path: /ready, port: 8080 }
+            periodSeconds: 5
+            failureThreshold: 1

@@ -1,0 +1,31 @@
+Port 80 as a non-root user inside the kind cluster. Recorded 2026-12-07: kind v0.33.0, Kubernetes v1.37.0, containerd v2.3.4.
+
+> kubectl --context kind-vehicle-lab run port80 --image=vehicle-lab:1.0 --image-pull-policy=IfNotPresent --restart=Never --env=ASPNETCORE_HTTP_PORTS=80
+> kubectl --context kind-vehicle-lab get pod port80
+NAME     READY   STATUS    RESTARTS   AGE
+port80   1/1     Running   0          8s
+> kubectl --context kind-vehicle-lab logs port80
+info: Microsoft.Hosting.Lifetime[14]
+      Now listening on: http://[::]:80
+
+An ephemeral debug container (the chiseled image has no shell), sharing the app container's process namespace:
+> kubectl --context kind-vehicle-lab debug port80 --image=busybox:1.37 --target=port80 --container=dbg -- sh -c "id; cat /proc/sys/net/ipv4/ip_unprivileged_port_start; ps -o pid,user,args; netstat -tln"
+uid=0(root) gid=0(root) groups=0(root),10(wheel)
+0
+PID   USER     COMMAND
+    1 1654     dotnet Vehicle.dll
+   58 root     sh -c id; cat /proc/sys/net/ipv4/ip_unprivileged_port_start; ps -o pid,user,args; netstat -tln
+Proto Recv-Q Send-Q Local Address           Foreign Address         State
+tcp        0      0 :::80                   :::*                    LISTEN
+
+Why it worked: the node's container runtime sets the sysctl, not Kubernetes.
+> docker exec vehicle-lab-control-plane containerd config dump | grep unprivileged
+    enable_unprivileged_ports = true
+    enable_unprivileged_icmp = true
+(Not set in kind's /etc/containerd/config.toml, so this is containerd 2.x's default.)
+
+So on this runtime the uid-1654 process may bind port 80, exactly as under Docker. A runtime without this setting
+(for example containerd 1.x with its old default, or a cluster that turns it off) would refuse the bind with
+"Permission denied". The image listens on 8080, which works whatever the runtime does.
+Note the debug container ran as root: ephemeral containers do not inherit the pod's non-root user unless told to,
+and a policy such as Pod Security "restricted" would reject one that runs as root.

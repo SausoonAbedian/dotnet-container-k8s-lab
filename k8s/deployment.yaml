@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vehicle
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: vehicle
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1          # one extra pod during an update
+      maxUnavailable: 0    # never fewer ready pods than replicas
+  template:
+    metadata:
+      labels:
+        app: vehicle
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: vehicle
+          image: vehicle-lab:1.0
+          imagePullPolicy: IfNotPresent   # loaded into the node with `kind load`, never pulled
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: vehicle-config
+          # Readiness: may this pod get traffic now? Fails during warm-up and from SIGTERM on.
+          readinessProbe:
+            httpGet: { path: /ready, port: 8080 }
+            periodSeconds: 2
+            failureThreshold: 1
+          # Liveness: is the process stuck? Checks only that it serves HTTP, never a dependency.
+          livenessProbe:
+            httpGet: { path: /health, port: 8080 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 100m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          lifecycle:
+            # Keep serving for 5 s after the pod is marked for deletion, while it is removed from the Service's
+            # endpoints; only then does SIGTERM arrive. The chiseled image has no `sleep` binary, so this uses the
+            # kubelet's built-in sleep action instead of `exec: [sleep, 5]`.
+            preStop:
+              sleep:
+                seconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

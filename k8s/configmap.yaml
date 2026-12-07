@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vehicle-config
+data:
+  GREETING: "hello from the ConfigMap"
+  WARMUP_SECONDS: "5"      # the app answers 503 on /ready and /work for this long after start
