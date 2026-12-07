@@ -1,0 +1,9 @@
+# Baseline for comparison only: build and run in one stage on the SDK image (compilers, shell, package manager
+# and all), as root. Not used anywhere else; see evidence/image-size.md.
+FROM mcr.microsoft.com/dotnet/sdk:10.0
+WORKDIR /src
+COPY src/ src/
+RUN dotnet publish src/Vehicle/Vehicle.csproj -c Release -o /app
+WORKDIR /app
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "Vehicle.dll"]

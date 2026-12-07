@@ -1,0 +1,19 @@
+Layer cache after changing one source file (a comment appended to src/Vehicle/Program.cs, then reverted).
+Recorded 2026-12-07: docker build --progress=plain -t vehicle-lab:cachetest --build-arg APP_VERSION=1.0 .
+Step lines and CACHED markers only:
+
+#8 [build 3/6] COPY src/Vehicle/Vehicle.csproj src/Vehicle/
+#8 CACHED
+#9 [build 2/6] WORKDIR /src
+#9 CACHED
+#10 [build 4/6] RUN dotnet restore src/Vehicle/Vehicle.csproj
+#10 CACHED
+#11 [build 5/6] COPY src/ src/
+#12 [build 6/6] RUN dotnet publish src/Vehicle/Vehicle.csproj -c Release -o /app --no-restore
+#13 [stage-1 2/3] WORKDIR /app
+#13 CACHED
+#14 [stage-1 3/3] COPY --from=build /app .
+
+Reading it: the project file did not change, so the restore layer (the slow, network-bound step) came from the
+cache. The source copy, publish and the final COPY re-ran. Dockerfile.sdk copies all of src/ before publishing,
+so any source change there re-runs the restore as well.
