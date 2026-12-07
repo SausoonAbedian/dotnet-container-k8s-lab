@@ -1,0 +1,38 @@
+Rerun from a fresh clone (verification). Rollout test, 2026-12-07 11:13 local. kind cluster 'vehicle-lab', Kubernetes v1.37.0, 2 replicas,
+maxSurge 1, maxUnavailable 0, app warm-up 5 s (WARMUP_SECONDS), preStop sleep 5 s. Traffic: tools/LoadGen, 8 workers
+calling GET /work back to back through http://127.0.0.1:8088 (NodePort), connections live at most 1 s.
+A failure is any non-2xx response, connection error or timeout (5 s). 'second' = seconds after traffic started;
+the change is made at second 5.
+
+0. Steady traffic, no change
+  requests: 4,413 in 20 s, ok 4,413, FAILED 0
+  versions: 1.0 seen 0-20 s
+
+1. Rolling update 1.0 -> 2.0 WITH readiness probes
+  change:   kubectl set image ... vehicle-lab:2.0, then rollout status (took 14.4 s until complete)
+  requests: 11,961 in 45 s, ok 11,961, FAILED 0
+  versions: 1.0 seen 0-21.8 s; 2.0 seen 12.6-45 s
+
+2. Graceful pod kill (kubectl delete pod), readiness probes
+  change:   kubectl delete pod vehicle-b69bfdc58-5zxh9 (returns once the pod is gone) (took 7.3 s until complete)
+  requests: 7,165 in 30.1 s, ok 7,165, FAILED 0
+  versions: 2.0 seen 0-30 s
+
+3. Forced pod kill (--force --grace-period=0), readiness probes
+  change:   kubectl delete pod vehicle-b69bfdc58-7lz8d --force --grace-period=0 (took 0.2 s until complete)
+  requests: 6,702 in 30 s, ok 6,702, FAILED 0
+  versions: 2.0 seen 0-30 s
+
+4. Rolling update 2.0 -> 1.0 WITHOUT a readiness probe
+  change:   kubectl set image ... vehicle-lab:1.0, then rollout status (took 1.6 s until complete)
+  requests: 12,042 in 45 s, ok 11,095, FAILED 947
+  by kind:  HTTP 503 x947
+  by second: 6s:41 7s:85 8s:207 9s:256 10s:252 11s:106
+  versions: 2.0 seen 0-8.3 s; 1.0 seen 11-45 s
+
+Summary (failed requests):
+  0. steady                             0
+  1. update, readiness probes           0
+  2. graceful pod kill                  0
+  3. forced pod kill                    0
+  4. update, no readiness probe       947

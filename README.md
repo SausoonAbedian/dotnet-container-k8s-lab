@@ -111,6 +111,9 @@ From [evidence/rollout-output.txt](evidence/rollout-output.txt), 8 workers, 250-
 | Forced pod kill (`--force --grace-period=0`) | 7,334 | **0** | observed; this run doesn't show why none were caught in flight |
 | Rolling update 2.0 → 1.0, **no** readiness probe | 11,413 | **1,127** | all `HTTP 503` (warming up), seconds 6-11; rollout "complete" after 1.6 s |
 
+A second run from a fresh clone gave the same picture: 0 failures in each of the first four cases, and 947
+without the readiness probe ([evidence/rollout-output-rerun.txt](evidence/rollout-output-rerun.txt)).
+
 What the last row means: without a readiness probe a pod counts as available as soon as its container starts. So
 Kubernetes replaced both old pods within 1.6 s, and every request went to pods that were still warming up. With
 the probe, the rollout took 14.7 s, because each new pod had to pass `/ready` first, and nothing failed.

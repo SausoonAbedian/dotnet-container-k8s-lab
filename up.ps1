@@ -42,13 +42,18 @@ $http = New-Object System.Net.Http.HttpClient
 # A new connection per request: kube-proxy picks a pod per connection, so a reused keep-alive connection would
 # always reach the same pod.
 $http.DefaultRequestHeaders.ConnectionClose = $true
+# Keep asking until both replicas have answered: right after the rollout, kube-proxy may not route to the newest
+# pod for a moment.
 $hosts = @{}
-for ($i = 0; $i -lt 40; $i++) {
-    $response = $http.GetAsync("http://127.0.0.1:8088/whoami").Result
-    if (-not $response.IsSuccessStatusCode) { Start-Sleep -Milliseconds 500; continue }
-    $who = $response.Content.ReadAsStringAsync().Result | ConvertFrom-Json
-    $hosts[$who.host] = $who
+$replicas = [int](Invoke-Native "get replicas" { kubectl --context $context get deployment vehicle -o "jsonpath={.spec.replicas}" })
+for ($i = 0; $i -lt 80 -and $hosts.Count -lt $replicas; $i++) {
+    try { $response = $http.GetAsync("http://127.0.0.1:8088/whoami").Result } catch { $response = $null }
+    if ($response -and $response.IsSuccessStatusCode) {
+        $who = $response.Content.ReadAsStringAsync().Result | ConvertFrom-Json
+        $hosts[$who.host] = $who
+    }
+    Start-Sleep -Milliseconds 250
 }
-if ($hosts.Count -eq 0) { throw "Smoke test failed: no 200 from http://127.0.0.1:8088/whoami" }
+if ($hosts.Count -lt $replicas) { throw "Smoke test failed: $($hosts.Count) of $replicas pods answered on http://127.0.0.1:8088/whoami" }
 foreach ($who in $hosts.Values) { Write-Host ("  {0}: user {1} (uid {2}), version {3}, greeting '{4}'" -f $who.host, $who.user, $who.uid, $who.version, $who.greeting) }
-Write-Host ("Smoke test passed: {0} pod(s) answered through http://127.0.0.1:8088 ({1:N0} s in total)" -f $hosts.Count, $watch.Elapsed.TotalSeconds)
+Write-Host ("Smoke test passed: all {0} pods answered through http://127.0.0.1:8088 ({1:N0} s in total)" -f $hosts.Count, $watch.Elapsed.TotalSeconds)
